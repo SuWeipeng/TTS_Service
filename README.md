@@ -387,6 +387,45 @@ curl http://localhost:9880/health
 curl http://localhost:9880/health/detail
 ```
 
+### 一键验证（Windows PowerShell）
+
+等服务启动后，分别用中文和英文各合成一段，确认 ZH 模型、EN 模型、BERT、nltk 数据都能从 `models/` 下离线加载。整段贴进 PowerShell（5.1 或 7 均可）：
+
+```powershell
+$base = "http://localhost:9880"
+
+# 等服务起来（最多 ~40 秒）
+while (-not (try { Invoke-RestMethod "$base/health" -TimeoutSec 3 } catch { $null })) { Start-Sleep 2 }
+"health OK"
+
+# 中文：alloy -> ZH 模型 + bert-base-multilingual（首次请求会加载模型，几十秒属正常）
+$zh = @{ model="tts-1"; input="你好，世界！这是一次离线迁移测试。"; voice="alloy" } | ConvertTo-Json
+Invoke-WebRequest "$base/v1/audio/speech" -Method Post -ContentType "application/json" -Body ([Text.Encoding]::UTF8.GetBytes($zh)) -OutFile "$env:TEMP\tts_zh.mp3" -TimeoutSec 300 -UseBasicParsing
+
+# 英文：echo -> EN 模型 + bert-base-uncased + nltk
+$en = @{ model="tts-1"; input="Hello world. This is an offline migration test."; voice="echo" } | ConvertTo-Json
+Invoke-WebRequest "$base/v1/audio/speech" -Method Post -ContentType "application/json" -Body ([Text.Encoding]::UTF8.GetBytes($en)) -OutFile "$env:TEMP\tts_en.mp3" -TimeoutSec 300 -UseBasicParsing
+
+# 检查：大小 > 0 且开头是 MP3 帧同步头（FF Fx）
+foreach ($f in "$env:TEMP\tts_zh.mp3", "$env:TEMP\tts_en.mp3") {
+    $b = [IO.File]::ReadAllBytes($f)
+    "{0,-12} {1,7} bytes  head={2:X2}{3:X2}" -f (Split-Path $f -Leaf), $b.Length, $b[0], $b[1]
+}
+```
+
+预期输出：
+
+```
+health OK
+tts_zh.mp3     22800 bytes  head=FFF3
+tts_en.mp3     27840 bytes  head=FFF3
+```
+
+- `Invoke-WebRequest` 遇到非 200 会直接抛异常，没报错就是成功。
+- 中文 body 显式转成 UTF-8 字节，避开 PS 5.1 默认编码的坑。
+- 若存成 `.ps1` 文件运行，文件需以 **UTF-8 with BOM** 保存，否则 PS 5.1 会把中文读成乱码。
+- 生成的两个 mp3 在 `%TEMP%` 下，可直接播放试听。
+
 ## 文件配置方式
 
 ### 环境配置文件 (`.env`)
@@ -502,13 +541,17 @@ TTS_Service/
 ├── core/                    # 核心接口
 ├── models/                  # 模型实现
 │   ├── kokoro/             # Kokoro 模型
-│   └── melo/              # MeloTTS 模型
+│   ├── melo/               # MeloTTS 模型
+│   ├── hf_home/            # HuggingFace 缓存（HF_HOME，gitignore）
+│   └── nltk_data/          # nltk 数据（NLTK_DATA，gitignore）
+├── third_party/
+│   └── MeloTTS/            # MeloTTS 源码（git submodule）
 ├── services/                # 服务层
 ├── text_processing/         # 文本处理
 ├── utils/                   # 工具函数
 ├── config/                  # 配置管理
 ├── docs/                    # 📖 详细文档
-├── main.py                  # 应用入口
+├── main.py                  # 应用入口（设置 HF_HOME / NLTK_DATA 后启动）
 └── requirements*.txt        # 依赖管理
 ```
 
