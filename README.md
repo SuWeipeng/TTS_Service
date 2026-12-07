@@ -394,8 +394,12 @@ curl http://localhost:9880/health/detail
 ```powershell
 $base = "http://localhost:9880"
 
-# 等服务起来（最多 ~40 秒）
-while (-not (try { Invoke-RestMethod "$base/health" -TimeoutSec 3 } catch { $null })) { Start-Sleep 2 }
+# 等服务起来（最多约 1 分钟；try/catch 是语句不是表达式，不能写进括号里）
+$ok = $null
+foreach ($i in 1..20) {
+    try { $ok = Invoke-RestMethod "$base/health" -TimeoutSec 3; break } catch { Start-Sleep 2 }
+}
+if (-not $ok) { throw "服务未在限定时间内启动：$base" }
 "health OK"
 
 # 中文：alloy -> ZH 模型 + bert-base-multilingual（首次请求会加载模型，几十秒属正常）
