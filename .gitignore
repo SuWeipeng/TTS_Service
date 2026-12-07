@@ -2,3 +2,5 @@
 .env
 __pycache__/
 nul
+models/hf_home/
+models/nltk_data/

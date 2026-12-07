@@ -100,6 +100,9 @@ brew install ffmpeg
 
 ```bash
 cd D:\ttts\TTS_Service
+
+# MeloTTS 源码是 git submodule，固定在 third_party/MeloTTS
+git submodule update --init
 ```
 
 ### 2. 安装依赖
@@ -121,10 +124,18 @@ MeloTTS 使用 **延迟加载（Lazy Loading）策略**，模型会在首次使�
 
 首次启动时，MeloTTS 会自动下载以下文件：
 
-- **中文模型**: ~400MB
-- **英文模型**: ~400MB
+- **中文模型**: ~200MB
+- **英文模型**: ~200MB
+- **BERT 模型**（中/英各一个，用于韵律）: ~420MB + ~640MB
+- **其他语言 BERT tokenizer**（日/韩/法/西，`import melo` 时即需要）: ~2MB
+- **nltk 数据**（`cmudict`、`averaged_perceptron_tagger`）: ~20MB
 
-下载位置：`~/.local/share/melo/` 或 `C:\Users\<用户>\App\Local\melo\`
+缓存位置固定在工程目录内，由 `main.py` 在导入前设置 `HF_HOME` 和 `NLTK_DATA` 决定：
+
+- HuggingFace 缓存：`models/hf_home/hub/`
+- nltk 数据：`models/nltk_data/`
+
+`start_service.bat` 设置了 `HF_HUB_OFFLINE=1`，不会联网下载；迁移到新机器时把这两个目录随工程一起复制即可。
 
 ### 4. 验证文件结构
 
@@ -136,7 +147,7 @@ models/melo/
 └── voice_mapping.json
 ```
 
-**注意**: MeloTTS 模型文件会自动下载到用户目录，无需手动管理。
+**注意**: MeloTTS 模型文件位于 `models/hf_home/hub/` 和 `models/nltk_data/`（已 gitignore），随工程目录一起备份或迁移。
 
 ---
 
@@ -682,13 +693,11 @@ docker run -d -p 9880:9880 --gpus all tts-melo
 
 ```bash
 # MeloTTS 会自动检查并更新模型
-# 删除旧模型缓存以强制更新
+# 删除旧模型缓存以强制更新（需临时去掉 start_service.bat 里的 HF_HUB_OFFLINE=1 才能联网）
 
-# Linux/macOS
-rm -rf ~/.local/share/melo/
-
-# Windows
-rd /s /q %APPDATA%\melo
+# 在工程根目录
+rmdir /s /q models\hf_home\hub\models--myshell-ai--MeloTTS-Chinese
+rmdir /s /q models\hf_home\hub\models--myshell-ai--MeloTTS-English
 
 # 重启服务，会自动下载最新模型
 stop_service.bat

@@ -2,5 +2,6 @@
 # 包含共享依赖
 -r requirements.txt
 
-# MeloTTS 专用
-melo-tts>=0.1.0
+# MeloTTS 专用：源码以 git submodule 固定在 third_party/MeloTTS（先 git submodule update --init）
+# 必须在工程根目录执行，路径相对于当前目录
+-e third_party/MeloTTS

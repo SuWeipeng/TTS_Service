@@ -1,0 +1,3 @@
+[submodule "third_party/MeloTTS"]
+	path = third_party/MeloTTS
+	url = https://github.com/myshell-ai/MeloTTS.git

@@ -20,6 +20,9 @@ Text-to-Speech service with OpenAI API compatibility, supporting multiple TTS mo
 ```bash
 cd TTS_Service
 
+# 拉取 MeloTTS 源码（git submodule，固定 commit）
+git submodule update --init
+
 # 安装共享依赖
 pip install -r requirements.txt
 
